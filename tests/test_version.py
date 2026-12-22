@@ -89,3 +89,43 @@ def test_the_number_is_what_landed_on_main_since_the_version_changed() -> None:
         span = f"{bump}..HEAD" if bump else "HEAD"
         count = _git("rev-list", "--count", "--first-parent", span).stdout.strip()
         assert build_id().removesuffix("+local") == f"{__version__}.{count}"
+
+
+def test_a_stale_second_remote_does_not_set_the_number(tmp_path: Path) -> None:
+    """A fork's `main` left behind must not be what the build is counted on."""
+    import importlib.util
+    import shutil
+
+    pkg = tmp_path / "gently_perception"
+    pkg.mkdir()
+    shutil.copy(ROOT / VERSION_FILE, pkg / "_version.py")
+
+    def git(*args: str) -> str:
+        out = subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path, capture_output=True, text=True, check=True,
+        )  # fmt: skip
+        return out.stdout.strip()
+
+    git("init", "-q", "-b", "main")
+    git("add", "-A")
+    git("commit", "-q", "-m", "the version")
+    stale = git("rev-parse", "HEAD")
+    for n in range(3):
+        git("commit", "-q", "--allow-empty", "-m", f"change {n}")
+    # `fork` sorts before `upstream`, so the stale remote is read first.
+    git("update-ref", "refs/remotes/fork/main", stale)
+    git("update-ref", "refs/remotes/upstream/main", "HEAD")
+
+    def build() -> str:
+        spec = importlib.util.spec_from_file_location("v", pkg / "_version.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return str(mod.build_id())
+
+    from gently_perception import __version__
+
+    assert build() == f"{__version__}.3"
+    git("commit", "-q", "--allow-empty", "-m", "unpushed")
+    assert build() == f"{__version__}.3+local"
