@@ -6,8 +6,8 @@ pipeline trains on. The dopaminergic-signal detector already returns
 ``has_hatched`` as part of its richer schema; this is a lighter-weight
 yes/no for use cases where structure / intensity assessment isn't needed.
 
-The verdict comes back as a forced tool call (``tool_choice`` pins the model
-to ``record_hatching``), so the structured fields arrive already parsed as
+The verdict comes back as a call to ``record_hatching``, which the prompt
+asks for, so the structured fields arrive already parsed as
 ``block.input`` — no JSON-from-prose scraping, no silent-default parse layer.
 """
 
@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 
 from ..api import DEFAULT_MODEL
-from .base import Detector, DetectorResult
+from .base import MAX_TOKENS, Detector, DetectorResult
 from .dopaminergic_signal import _volume_to_b64
 
 logger = logging.getLogger(__name__)
@@ -40,8 +40,8 @@ An UNHATCHED embryo:
 Default to has_hatched=false unless you are confident. Don't over-call hatching.
 """
 
-# Forced tool schema — the model is pinned to this via tool_choice, so the
-# fields come back as a validated dict on the tool_use block. The conservative
+# The verdict's schema. The prompt asks for the tool call; pinning it with
+# tool_choice is a 400 on the current models. The conservative
 # "default to false" guidance lives in the prompt. We deliberately do NOT ask
 # the model to self-rate confidence — that's a heuristics-era artifact; the
 # has_hatched judgment is the signal.
@@ -110,9 +110,8 @@ class HatchingDetector(Detector):
             response = await asyncio.to_thread(
                 claude.messages.create,
                 model=self._model or DEFAULT_MODEL,
-                max_tokens=256,
+                max_tokens=MAX_TOKENS,
                 tools=[_HATCHING_TOOL],
-                tool_choice={"type": "tool", "name": _HATCHING_TOOL["name"]},
                 messages=[
                     {
                         "role": "user",
@@ -131,8 +130,8 @@ class HatchingDetector(Detector):
                 ],
             )
 
-            # Forced tool_choice guarantees a tool_use block; read its parsed
-            # input directly. No regex, no JSON-from-prose fallback.
+            # Read the tool call's parsed input. No regex, no JSON-from-prose
+            # fallback: a reply without the call is the conservative default.
             tool_input = next(
                 (b.input for b in response.content if getattr(b, "type", None) == "tool_use"),
                 None,
@@ -145,8 +144,7 @@ class HatchingDetector(Detector):
                 findings["has_hatched"] = bool(tool_input.get("has_hatched", False))
                 reasoning = tool_input.get("reasoning")
             else:
-                # Shouldn't happen with forced tool_choice — keep the
-                # conservative default and record why.
+                # Keep the conservative default and record why.
                 err = "no tool_use block in response"
 
             return DetectorResult(

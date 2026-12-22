@@ -32,6 +32,13 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
+def _sampling(model: str, temperature: float) -> dict[str, float]:
+    """`temperature` for the models that still take it. Every model after
+    Opus 4.6 / Sonnet 4.6 / Haiku 4.5 answers it with a 400."""
+    takes_it = ("claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5", "claude-opus-4-5")
+    return {"temperature": temperature} if model.startswith(takes_it) else {}
+
+
 async def call_claude(
     system: str,
     content: list[dict[str, Any]],
@@ -55,7 +62,7 @@ async def call_claude(
         client.messages.create,
         model=model,
         max_tokens=max_tokens,
-        temperature=temperature,
+        **_sampling(model, temperature),
         system=system_blocks,
         messages=[{"role": "user", "content": content}],
     )
@@ -96,7 +103,7 @@ async def call_claude_conversation(
         client.messages.create,
         model=model,
         max_tokens=max_tokens,
-        temperature=temperature,
+        **_sampling(model, temperature),
         system=system_blocks,
         messages=messages,
     )

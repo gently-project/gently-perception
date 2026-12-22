@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 
 from ..api import DEFAULT_MODEL
-from .base import Detector, DetectorResult
+from .base import MAX_TOKENS, Detector, DetectorResult, reply_text
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +108,7 @@ class BlankImageDetector(Detector):
             response = await asyncio.to_thread(
                 claude.messages.create,
                 model=self._model or DEFAULT_MODEL,
-                max_tokens=10,
+                max_tokens=MAX_TOKENS,
                 messages=[
                     {
                         "role": "user",
@@ -126,7 +126,7 @@ class BlankImageDetector(Detector):
                     }
                 ],
             )
-            text = (response.content[0].text if response.content else "").strip().upper()
+            text = reply_text(response).strip().upper()
             is_blank = "BLANK" in text
             return DetectorResult(
                 detector_name=self.name,

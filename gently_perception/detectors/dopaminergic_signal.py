@@ -28,7 +28,7 @@ from typing import Any
 import numpy as np
 
 from ..api import DEFAULT_MODEL
-from .base import Detector, DetectorResult
+from .base import MAX_TOKENS, Detector, DetectorResult, reply_text
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +251,7 @@ class DopaminergicSignalDetector(Detector):
         response = await asyncio.to_thread(
             claude.messages.create,
             model=model,
-            max_tokens=400,
+            max_tokens=MAX_TOKENS,
             messages=[
                 {
                     "role": "user",
@@ -271,7 +271,7 @@ class DopaminergicSignalDetector(Detector):
         )
         if response.stop_reason == "refusal" or not response.content:
             return "(perception model declined the request)", ""
-        raw = response.content[0].text
+        raw = reply_text(response)
         return raw.strip(), raw
 
     async def _call_classifier(
@@ -285,12 +285,12 @@ class DopaminergicSignalDetector(Detector):
         response = await asyncio.to_thread(
             claude.messages.create,
             model=model,
-            max_tokens=300,
+            max_tokens=MAX_TOKENS,
             messages=[{"role": "user", "content": prompt}],
         )
         if response.stop_reason == "refusal" or not response.content:
             return dict(_DEFAULT_FINDINGS), "", "Safety refusal"
-        raw = response.content[0].text
+        raw = reply_text(response)
         findings, parse_err = _parse_response(raw)
         return findings, raw, parse_err
 
