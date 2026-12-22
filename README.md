@@ -18,6 +18,33 @@ result.stage      # "pretzel"
 result.reasoning  # "dense coiled mass filling eggshell"
 ```
 
+### Asking it to investigate
+
+`AgenticPerceiver` is a `Perceiver` with the same call and result. The model is first
+shown what the single-shot reading is shown; it may answer, or call image-analysis
+tools (`gently_perception/analysis.py`) that compute from the volume and the
+embryo's earlier timepoints, and answer when it has the evidence.
+
+```python
+from gently_perception import AgenticPerceiver
+
+perceiver = AgenticPerceiver(model="claude-opus-5-6", max_looks=4)
+
+result = await perceiver(embryo_id, timepoint, image_b64, timestamp, volume=volume)
+result.stage, result.confidence, result.evidence   # as before, plus what it rests on
+result.looks                                       # each tool call: input, why, what it saw
+result.trace                                       # calls, tokens, cost_usd, latency_s
+
+why = await perceiver.diagnose(embryo_id)          # a blank frame: object_dim, drifted_out (+ direction),
+why.answer, why.details["action"]                  # hatched_away, never_there, acquisition_failure
+await perceiver.ask(embryo_id, "Is the embryo cut off at the top of the stack?")
+```
+
+Pass `volume` (Z, Y, X): without it the tools work on the rendered image only, with no
+z and no camera counts. A stage reading of `no_object` is diagnosed and the diagnosis
+is attached as `result.details["diagnosis"]`. `max_looks=0` is the single-shot reading.
+Measured in `experiments/tools/agentic_eval.py`; results in `data/results/agentic/`.
+
 ### Standalone (benchmarks)
 
 ```bash
