@@ -4,7 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gently-perception"
-version = "0.1.0"
+# Single source of truth: gently_perception/_version.py. Never hardcode it here.
+dynamic = ["version"]
 description = "VLM-based perception harness for developmental biology microscopy"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -25,6 +26,9 @@ benchmark = [
     "tifffile>=2024.1.30",
     "matplotlib>=3.7.0",
 ]
+
+[tool.setuptools.dynamic]
+version = {attr = "gently_perception._version.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["gently_perception*", "harness*"]
