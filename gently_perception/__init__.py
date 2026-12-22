@@ -24,6 +24,7 @@ Usage in benchmarks::
 
 from ._version import __version__, build_commit, build_date, build_id
 from .perceiver import Perceiver, Session, Observation
+from .investigator import AgenticPerceiver, Investigation, Question, investigate
 from .types import PerceptionOutput, CameraParams
 from .temporal import TemporalContext, analyze_temporal
 from .examples import load_examples
@@ -31,6 +32,10 @@ from .organism import OrganismConfig, CELEGANS
 
 __all__ = [
     "Perceiver",
+    "AgenticPerceiver",
+    "Investigation",
+    "Question",
+    "investigate",
     "Session",
     "Observation",
     "PerceptionOutput",
