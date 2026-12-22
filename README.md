@@ -27,6 +27,20 @@ cd experiments
 python run.py --variant hybrid --stages pretzel 2fold 1.5fold --force
 ```
 
+## Version
+
+`gently_perception/_version.py` holds the one literal, `__version__ = "0.1"`. A release is the pull request that changes it: merging that to `main` is build `0.2.0`, and `.github/workflows/release.yml` tags it `v0.2.0`. Everything that lands on `main` after it is `0.2.1`, `0.2.2`, … with nobody writing the number:
+
+```python
+import gently_perception as gp
+
+gp.build_id()      # "0.1.12", or "0.1.12+local" on a branch or with uncommitted edits
+gp.build_commit()  # "a15d26ed"
+gp.build_date()    # when that commit was made
+```
+
+Outside a full git checkout (a wheel, a shallow clone) `build_id()` is the bare `0.1`. The scheme is gently's.
+
 ## Results
 
 The best prompt experiment (hybrid) achieves **83.2%** exact accuracy on hard stages. See [experiments/prompt/README.md](experiments/prompt/README.md) for the full results table, variant descriptions, and key findings.

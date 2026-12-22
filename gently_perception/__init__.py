@@ -22,6 +22,7 @@ Usage in benchmarks::
         result = await perceiver(tc.embryo_id, tc.timepoint, tc.image_b64, tc.timestamp)
 """
 
+from ._version import __version__, build_commit, build_date, build_id
 from .perceiver import Perceiver, Session, Observation
 from .types import PerceptionOutput, CameraParams
 from .temporal import TemporalContext, analyze_temporal
@@ -39,6 +40,8 @@ __all__ = [
     "load_examples",
     "OrganismConfig",
     "CELEGANS",
+    "__version__",
+    "build_id",
+    "build_commit",
+    "build_date",
 ]
-
-__version__ = "0.1.0"
