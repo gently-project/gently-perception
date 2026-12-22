@@ -2,7 +2,7 @@
 
 The same guards as gently's: one literal (`gently_perception/_version.py`),
 which pyproject derives and `__init__` re-exports, and a `build_id()` that is
-that version plus what has landed on `main` since it last changed.
+that version plus what has landed on `development` since it last changed.
 """
 
 from __future__ import annotations
@@ -59,9 +59,9 @@ def test_build_id_extends_the_version() -> None:
     assert extra == "" or re.match(r"^\.\d+(\+local)?$", extra), f"unexpected suffix {extra!r}"
 
 
-def test_the_number_is_what_landed_on_main_since_the_version_changed() -> None:
+def test_the_number_is_what_landed_on_development_since_the_version_changed() -> None:
     """In this checkout: the count git gives, and `+local` unless the tree is
-    exactly a commit on a remote's main."""
+    exactly a commit on a remote's development."""
     from gently_perception import __version__, build_commit, build_date, build_id
 
     if _git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
@@ -71,13 +71,13 @@ def test_the_number_is_what_landed_on_main_since_the_version_changed() -> None:
     commit = build_commit()
     assert commit and head.startswith(commit.removesuffix("-dirty"))
     assert build_date()
-    refs = _git("for-each-ref", "--format=%(refname)", "refs/remotes/*/main").stdout.split()
-    on_main = any(head in _git("rev-list", "--first-parent", r).stdout.split() for r in refs)
+    refs = _git("for-each-ref", "--format=%(refname)", "refs/remotes/*/development").stdout.split()
+    on_development = any(head in _git("rev-list", "--first-parent", r).stdout.split() for r in refs)
     clean = _git("diff", "--quiet", "HEAD").returncode == 0
-    assert build_id().endswith("+local") != (on_main and clean)
-    if on_main:
+    assert build_id().endswith("+local") != (on_development and clean)
+    if on_development:
         touched = _git("log", "--first-parent", "--format=%H", "--", VERSION_FILE).stdout.split()
-        # None while the file has never been committed on main: counted from the beginning.
+        # None while the file has never been committed on development: counted from the beginning.
         bump = next(
             (
                 c
@@ -92,7 +92,7 @@ def test_the_number_is_what_landed_on_main_since_the_version_changed() -> None:
 
 
 def test_a_stale_second_remote_does_not_set_the_number(tmp_path: Path) -> None:
-    """A fork's `main` left behind must not be what the build is counted on."""
+    """A fork's `development` left behind must not be what the build is counted on."""
     import importlib.util
     import shutil
 
@@ -107,15 +107,15 @@ def test_a_stale_second_remote_does_not_set_the_number(tmp_path: Path) -> None:
         )  # fmt: skip
         return out.stdout.strip()
 
-    git("init", "-q", "-b", "main")
+    git("init", "-q", "-b", "development")
     git("add", "-A")
     git("commit", "-q", "-m", "the version")
     stale = git("rev-parse", "HEAD")
     for n in range(3):
         git("commit", "-q", "--allow-empty", "-m", f"change {n}")
     # `fork` sorts before `upstream`, so the stale remote is read first.
-    git("update-ref", "refs/remotes/fork/main", stale)
-    git("update-ref", "refs/remotes/upstream/main", "HEAD")
+    git("update-ref", "refs/remotes/fork/development", stale)
+    git("update-ref", "refs/remotes/upstream/development", "HEAD")
 
     def build() -> str:
         spec = importlib.util.spec_from_file_location("v", pkg / "_version.py")

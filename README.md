@@ -29,7 +29,7 @@ python run.py --variant hybrid --stages pretzel 2fold 1.5fold --force
 
 ## Version
 
-`gently_perception/_version.py` holds the one literal, `__version__ = "0.1"`. A release is the pull request that changes it: merging that to `main` is build `0.2.0`, and `.github/workflows/release.yml` tags it `v0.2.0`. Everything that lands on `main` after it is `0.2.1`, `0.2.2`, … with nobody writing the number:
+`gently_perception/_version.py` holds the one literal, `__version__ = "0.1"`. Work lands on `development`. A release is the pull request that changes that line: merged to `development` it is build `0.2.0`, and when `main` is moved up to it `.github/workflows/release.yml` tags it `v0.2.0`. Everything that lands on `development` after it is `0.2.1`, `0.2.2`, … with nobody writing the number:
 
 ```python
 import gently_perception as gp

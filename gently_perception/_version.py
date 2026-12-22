@@ -3,7 +3,7 @@
 The same scheme as gently's (`gently/_version.py` there). `__version__` is the
 part a person writes, `0.1`, and it changes when someone decides it is 0.2:
 that change is the release. The part after it nobody writes: `build_id()`
-counts what has landed on `main` since that change and reports `0.1.12`. The
+counts what has landed on `development` since that change and reports `0.1.12`. The
 commit that makes it 0.2 is `0.2.0`, the next one `0.2.1`.
 
 `pyproject.toml` reads `__version__` from here (`[tool.setuptools.dynamic]`)
@@ -63,9 +63,9 @@ def _read_git() -> tuple[str, str | None, str | None]:
     # Tracked changes only: untracked screenshots and scratch files are not a
     # different build.
     dirty = git("diff", "--quiet", "HEAD") is None
-    # main as a remote has it (`origin` in a direct clone, `upstream` in a
+    # development as a remote has it (`origin` in a direct clone, `upstream` in a
     # fork-based one), not the local branch, which can hold unpushed commits.
-    refs = git("for-each-ref", "--format=%(refname)", "refs/remotes/*/main") or ""
+    refs = git("for-each-ref", "--format=%(refname)", "refs/remotes/*/development") or ""
     base, merged = "", False
     for ref in refs.split():
         chain = (git("rev-list", "--first-parent", ref) or "").split()
@@ -77,7 +77,7 @@ def _read_git() -> tuple[str, str | None, str | None]:
         if fork and (not base or git("merge-base", "--is-ancestor", base, fork) is not None):
             base = fork
     base = base or head
-    # The commit on main that last changed the `__version__` line is build 0
+    # The commit on development that last changed the `__version__` line is build 0
     # of this version; with none in the history, the count is from the beginning.
     bump = git(
         "log", "--first-parent", "--diff-merges=first-parent", "--no-patch", "-1",
@@ -97,14 +97,14 @@ def _read_git() -> tuple[str, str | None, str | None]:
 
 
 def build_id() -> str:
-    """`0.1.12`: the version, and what has landed on `main` since it began.
+    """`0.1.12`: the version, and what has landed on `development` since it began.
 
     The number is `git rev-list --count --first-parent` from the commit that
     last changed `__version__` to the commit that is running, so it goes up by
     one with each merged pull request (and each commit made straight on
-    `main`) and starts again at 0 when the version changes. `+local` follows
+    `development`) and starts again at 0 when the version changes. `+local` follows
     it when the tree is not exactly one of those commits: it has uncommitted
-    edits, or it is a branch that `main` does not have yet (the number is then
+    edits, or it is a branch that `development` does not have yet (the number is then
     where it branched off).
     `build_commit()` says exactly which tree that is.
 
