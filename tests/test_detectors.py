@@ -59,3 +59,22 @@ def test_a_dark_frame_is_blank_without_a_call():
     result = _run(get_detector("blank_image", claude_client=client), np.zeros((4, 64, 64)))
     assert result.findings == {"is_blank": True}
     assert client.calls == []
+
+
+def test_the_reply_is_read_past_a_thinking_block() -> None:
+    """Current models think first: the text is not the first block."""
+    from types import SimpleNamespace as Block
+
+    from gently_perception.detectors.base import reply_text
+
+    response = Block(content=[Block(type="thinking", thinking=""), Block(type="text", text="VALID")])
+    assert reply_text(response) == "VALID"
+    assert reply_text(Block(content=[])) == ""
+
+
+def test_temperature_goes_only_to_the_models_that_take_it() -> None:
+    from gently_perception.api import _sampling
+
+    assert _sampling("claude-opus-4-6", 0.0) == {"temperature": 0.0}
+    assert _sampling("claude-opus-5-6", 0.0) == {}
+    assert _sampling("claude-haiku-5-5", 0.0) == {}

@@ -81,3 +81,16 @@ class Detector(ABC):
     ) -> DetectorResult:
         """Observe the volume and return a structured result."""
         ...
+
+
+# Thinking is on by default on the current models and is counted against
+# max_tokens, so a reply capped at its own length comes back empty.
+MAX_TOKENS = 2048
+
+
+def reply_text(response: Any) -> str:
+    """The reply's text. Its first block is a thinking block on current models."""
+    for block in getattr(response, "content", None) or []:
+        if getattr(block, "type", None) == "text":
+            return str(block.text)
+    return ""
