@@ -224,3 +224,30 @@ def test_a_diagnosis_is_a_reading_like_any_other():
     (x,) = read_all(r, ["blank_cause"], 3, vol=volume(None))
     assert (x.answer, x.details["direction"], x.stated_confidence) == ("drifted_out", "right", 0.7)
     assert x.looks[0]["tool"] == "track" and x.trace["calls"] == 2 and x.trace["cost_usd"] > 0
+
+
+def test_a_frame_is_taken_in_and_looked_at_off_the_event_loop(monkeypatch):
+    import threading
+    from dataclasses import replace
+
+    from gently_perception import analysis
+    from tests.test_investigator import look
+
+    here, seen = threading.get_ident(), []
+    view = analysis.TOOLS["view"]
+
+    def watched(scene, **args):
+        seen.append(("look", threading.get_ident()))
+        return view.fn(scene, **args)
+
+    client = Client(ask=[look("view", z_from=8, z_to=12), as_json("no")])
+    r = runner(client)
+    monkeypatch.setitem(analysis.TOOLS, "view", replace(view, fn=watched))
+    observe = r.investigator.observe
+    monkeypatch.setattr(r.investigator, "observe", lambda *a, **k: (seen.append(("observe", threading.get_ident())), observe(*a, **k))[1])
+    r.add_task("q", "Is it there?")
+
+    (reading,) = read_all(r, ["q"])
+
+    assert reading.status == "ok" and reading.looks[0]["tool"] == "view"
+    assert [what for what, _ in seen] == ["observe", "look"] and all(thread != here for _, thread in seen)

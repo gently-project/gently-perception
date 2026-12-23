@@ -13,6 +13,7 @@ blank (``BLANK``); ``ask`` takes any question in plain words.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import sys
@@ -245,7 +246,8 @@ async def investigate(
                 continue
             look = {"tool": block.name, "input": args, "why": why}
             try:
-                seen = by_name[block.name].fn(scene, **args)
+                # Off the event loop: a look reads and projects whole volumes.
+                seen = await asyncio.to_thread(by_name[block.name].fn, scene, **args)
                 body = [{"type": "text", "text": seen.text}]
                 if seen.image is not None:
                     body.insert(0, _image_block(to_jpeg_b64(seen.image)))
@@ -359,7 +361,8 @@ class AgenticPerceiver(Perceiver):
             raise ValueError(f"no frame has been observed for {embryo_id}")
         timepoint = max(frames) if timepoint is None else timepoint
         held_t, vol = self._volumes.get(embryo_id, (None, None))
-        return Scene(frames, timepoint, vol if held_t == timepoint else None, self.voxel_um, self.object_um, self.references)
+        # A copy: the looks run in a thread while the run takes in later frames.
+        return Scene(dict(frames), timepoint, vol if held_t == timepoint else None, self.voxel_um, self.object_um, self.references)
 
     # --- Questions ----------------------------------------------------------
 
