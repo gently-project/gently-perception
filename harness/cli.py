@@ -57,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     pt.add_argument("--concurrency", type=int, default=4)
     pt.add_argument("--volumes", type=Path, default=None)
     pt.add_argument("--gt", type=Path, default=None)
+    pt.add_argument("--model", default=None, help="model to run the task on (default: harness.core.model.DEFAULT_MODEL)")
 
     args = p.parse_args(argv)
 
@@ -117,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
                 concurrency=args.concurrency,
                 volumes_dir=args.volumes,
                 gt_path=args.gt,
+                model=args.model,
             )
         )
         return 0
