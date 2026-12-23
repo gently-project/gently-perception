@@ -15,7 +15,7 @@ from .types import PerceptionOutput
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "claude-opus-4-6"
+DEFAULT_MODEL = "claude-opus-5-6"
 
 STAGES = [
     "early", "bean", "comma", "1.5fold", "2fold",
@@ -45,7 +45,7 @@ async def call_claude(
     *,
     model: str = DEFAULT_MODEL,
     temperature: float = 0.0,
-    max_tokens: int = 4096,
+    max_tokens: int = 16000,  # thinking counts against it on current models
 ) -> str:
     """Single-turn Claude API call with prompt caching on system prompt."""
     client = _get_client()
@@ -86,7 +86,7 @@ async def call_claude_conversation(
     *,
     model: str = DEFAULT_MODEL,
     temperature: float = 0.0,
-    max_tokens: int = 4096,
+    max_tokens: int = 16000,  # thinking counts against it on current models
 ) -> str:
     """Multi-turn Claude API call for agentic experiments."""
     client = _get_client()
