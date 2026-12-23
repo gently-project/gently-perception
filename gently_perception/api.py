@@ -4,6 +4,7 @@ Fixed infrastructure — experiments import from here but should not modify it.
 """
 
 import asyncio
+import contextvars
 import json
 import logging
 import re
@@ -32,6 +33,11 @@ def _get_client() -> anthropic.Anthropic:
     return _client
 
 
+# Set by tasks.Runner around one reading: (async client, model), so the reading
+# runs on the run's client and model and can be metered. Unset, nothing changes.
+_CALLER: contextvars.ContextVar[tuple[Any, str] | None] = contextvars.ContextVar("caller", default=None)
+
+
 def _sampling(model: str, temperature: float) -> dict[str, float]:
     """`temperature` for the models that still take it. Every model after
     Opus 4.6 / Sonnet 4.6 / Haiku 4.5 answers it with a 400."""
@@ -48,8 +54,6 @@ async def call_claude(
     max_tokens: int = 16000,  # thinking counts against it on current models
 ) -> str:
     """Single-turn Claude API call with prompt caching on system prompt."""
-    client = _get_client()
-
     system_blocks = [
         {
             "type": "text",
@@ -58,14 +62,20 @@ async def call_claude(
         }
     ]
 
-    response = await asyncio.to_thread(
-        client.messages.create,
+    caller = _CALLER.get()
+    if caller is not None and model == DEFAULT_MODEL:
+        model = caller[1]
+    request: dict[str, Any] = dict(
         model=model,
         max_tokens=max_tokens,
         **_sampling(model, temperature),
         system=system_blocks,
         messages=[{"role": "user", "content": content}],
     )
+    if caller is not None:
+        response = await caller[0].messages.create(**request)
+    else:
+        response = await asyncio.to_thread(_get_client().messages.create, **request)
 
     usage = response.usage
     cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0

@@ -16,7 +16,6 @@ correspond to?" — the failure mode of the previous single-call detector
 the conflation those two jobs.
 """
 
-import asyncio
 import base64
 import io
 import json
@@ -28,7 +27,7 @@ from typing import Any
 import numpy as np
 
 from ..api import DEFAULT_MODEL
-from .base import MAX_TOKENS, Detector, DetectorResult, reply_text
+from .base import MAX_TOKENS, Detector, DetectorResult, create, reply_text
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +55,37 @@ entirely from the field of view. Mention it if you see this.
 
 Describe what you see in a few sentences of plain prose.
 """
+
+# The describe prompt the eval harness scores (harness/tasks/onset/dopaminergic.py,
+# ported from the one above in June). It is a second variant, not a copy: it
+# drops the burst clause and "then a further-brighter blob", and words the
+# hatching sentence differently. Both live here so there is one place to read
+# and change the reporter's prompts; which one is better is not decided here.
+EVAL_DESCRIBE_PROMPT = """\
+You are looking at the max projection of a volume of C. elegans imaged with a \
+488 nm light-sheet microscope. The embryo is expressing a fluorophore that \
+lights up when certain neurons are born.
+
+We are trying to image the birth of these neurons and their continued \
+existence. Your description will be read by a classifier that decides how to \
+guide the imaging: it will speed up imaging once the neuronal structures \
+appear. Be specific so the classifier has something concrete to act on.
+
+You may initially see a faint outline of the embryo — autofluorescence from \
+the body.
+
+Eventually, you may see puncta-like structures in the embryo region of the \
+image. If there are any puncta outside the embryo region, ignore them — those \
+are likely gut granules.
+
+The nerve cells, as they begin to express, will first appear as a faint blob, \
+then a brighter blob, and will start to emit thread-like structures from them \
+— the nerve body. These are what we want to image.
+
+The embryo may also eventually hatch. Mention it if the embryo structure \
+disappears from the field of view.
+
+Describe what you see in a few sentences of plain prose."""
 
 _CLASSIFIER_PROMPT = """You are reading a microscopist's description of an image of a C. elegans
 embryo expressing a dopaminergic-neuron reporter (dat-1::mNeonGreen).
@@ -248,8 +278,8 @@ class DopaminergicSignalDetector(Detector):
     ) -> tuple[str, str]:
         """Stage 1: image → free prose description. Stateless — each
         timepoint is evaluated independently."""
-        response = await asyncio.to_thread(
-            claude.messages.create,
+        response = await create(
+            claude,
             model=model,
             max_tokens=MAX_TOKENS,
             messages=[
@@ -282,8 +312,8 @@ class DopaminergicSignalDetector(Detector):
     ) -> tuple[dict[str, Any], str, str | None]:
         """Stage 2: description prose → structured findings."""
         prompt = _CLASSIFIER_PROMPT.replace("{DESCRIPTION}", description or "(no description)")
-        response = await asyncio.to_thread(
-            claude.messages.create,
+        response = await create(
+            claude,
             model=model,
             max_tokens=MAX_TOKENS,
             messages=[{"role": "user", "content": prompt}],

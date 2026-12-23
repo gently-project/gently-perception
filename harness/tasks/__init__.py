@@ -10,9 +10,11 @@ def get_tasks() -> dict[str, Task]:
     global _TASKS
     if _TASKS is not None:
         return _TASKS
+    from harness.tasks import runtime
     from harness.tasks.onset import dopaminergic
 
     _TASKS = {
+        **{t.name: t for t in runtime.TASKS},
         dopaminergic.TASK.name: dopaminergic.TASK,
     }
     return _TASKS

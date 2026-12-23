@@ -211,6 +211,17 @@ class Task(Generic[ObsT]):
     arming: ArmingPolicy = ArmingPolicy.ALWAYS
     on_observe: Callable[[ObsT], tuple[Action, ...]] = lambda _o: ()
     """Per-task action hook — e.g. emit SetCadence on first onset."""
+    # --- what a caller listing tasks is shown (gently_perception.tasks.available) ---
+    label: str = ""
+    description: str = ""
+    levels: tuple[str, ...] = ()
+    """The ordered answer levels, or the choices. Empty: free text."""
+    source: Literal["volume", "brightfield"] = "volume"
+    """Which image of the embryo the task reads."""
+    cost: Literal["low", "medium", "high"] = "medium"
+    """Rough class: one small call / a call or two / an investigation with looks."""
+    spec: "SignalSpec | None" = None
+    """The spec an onset task was made from: its threshold, debounce, action."""
 
 
 # ==========================================================================
