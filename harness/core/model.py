@@ -52,6 +52,7 @@ async def generate(
     max_tokens: int = MAX_TOKENS,
     thinking: dict[str, Any] | None = None,
     effort: str | None = None,
+    client: Any = None,
 ) -> anthropic.types.Message:
     """Single API call. Agent loop lives in core/agent.py, not here.
 
@@ -71,4 +72,4 @@ async def generate(
         kwargs["thinking"] = thinking
     if effort is not None:
         kwargs["output_config"] = {"effort": effort}
-    return await _get_client().messages.create(**kwargs)
+    return await (client or _get_client()).messages.create(**kwargs)

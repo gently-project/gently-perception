@@ -98,9 +98,16 @@ async def run_task(
     concurrency: int = 4,
     volumes_dir: Path | None = None,
     gt_path: Path | None = None,
+    model: str | None = None,
 ) -> dict:
     task = get_task(task_name)
     mod = importlib.import_module(f"harness.tasks.onset.{task_name}")
+    from harness.core.model import DEFAULT_MODEL
+    from harness.tasks._base import make_onset_task
+
+    model = model or DEFAULT_MODEL
+    if model != DEFAULT_MODEL:  # the registered task is bound to the default
+        task = make_onset_task(mod.SPEC, model=model)
     ds = DATASETS[getattr(mod, "DATASET")]
 
     vdir = volumes_dir or ds.volumes_dir
@@ -121,9 +128,7 @@ async def run_task(
         print(f"error: no frames found in {vdir} for embryos={allow}", file=sys.stderr)
         sys.exit(3)
 
-    from harness.core.model import DEFAULT_MODEL
-
-    run_dir = _run_dir(task_name, DEFAULT_MODEL)
+    run_dir = _run_dir(task_name, model)
     print(f"→ {run_dir}")
 
     gt = OnsetGroundTruth.from_json(gt_path or ds.onset_gt)
@@ -140,7 +145,7 @@ async def run_task(
                     {
                         "task": task_name,
                         "dataset": ds.name,
-                        "model": DEFAULT_MODEL,
+                        "model": model,
                         "spec_sha": spec_sha(mod.SPEC),
                         "gt_sha": gt.sha(),
                         "n_embryos": len(by_embryo),

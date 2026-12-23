@@ -433,7 +433,7 @@ def _sibling_runs(run_dir: Path) -> list[dict[str, Any]]:
         out.append(
             {
                 "label": _run_label(d, gt_embryos),
-                "path": "/".join(d.relative_to(runs_root).parts),
+                "path": "/".join(d.relative_to(runs_root).parts) if d.is_relative_to(runs_root) else d.name,
                 "href": os.path.relpath(d / "report.html", run_dir),
                 "current": d == run_dir,
             }
