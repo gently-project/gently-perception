@@ -55,6 +55,26 @@ DATASET = "my_dataset"   # key in harness/io/datasets.py
 Then register it in `harness/tasks/__init__.py:get_tasks()` and add the dataset
 in `harness/io/datasets.py`.
 
+## Reading tasks at runtime
+
+`gently_perception.tasks.Runner` reads every task registered here for a live run: several per
+volume, one `Reading` each, with debounce and arming held per embryo. It is documented in the
+repository README ("Several tasks per volume"). A task registered in `get_tasks()` with a
+`SignalSpec` is readable there with no further code.
+
+The dopaminergic task has two readers. The runtime default is
+`gently_perception.detectors.DopaminergicSignalDetector`, which is what gently has run; the
+`SignalSpec` here is read with `Runner(use_spec={"dopaminergic"})`. They are not the same reading:
+
+| | Detector (runtime default) | `SignalSpec` (this eval) |
+|---|---|---|
+| Describe prompt | `_PERCEIVER_PROMPT` | `EVAL_DESCRIBE_PROMPT`: no burst clause, no "then a further-brighter blob", a shorter hatching sentence |
+| Classify | one prompt, JSON reply: `intensity_level` (with `UNCERTAIN`), `structure_quality`, `has_hatched` | rubric in the system prompt, strict `classify_intensity` tool: five levels, no `UNCERTAIN` |
+| Render | XY max projection, `(counts - 100) / 4` clipped to 8 bits, PNG; dark/flat correction when calibrated | `single_view_fixed`, `lo=120 hi=800`, JPEG |
+
+Both describe prompts live in `gently_perception/detectors/dopaminergic_signal.py`. Which reading
+is better has not been measured against the other.
+
 ## Invariants
 
 - `grep -r ground_truth harness/core harness/tools harness/solvers harness/tasks` → empty
@@ -66,6 +86,7 @@ in `harness/io/datasets.py`.
 ## Not yet implemented (v2)
 
 - `harness/routers/` — `always_on`, `gated`, `shared_perceiver`
-- `harness/tasks/stage.py` — stage classification wrapped as a `Task`
+- Stage classification scored as a `Task` — `harness/tasks/runtime.py` declares `stage`,
+  `blank` and `blank_cause` so the registry lists them, but they are read only by the runtime
 - `harness/core/policy.py` — observations → microscope actions
 - Router scoring (`tokens_per_frame` × `miss_rate` Pareto)

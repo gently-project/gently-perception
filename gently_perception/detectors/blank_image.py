@@ -5,7 +5,6 @@ A numerical check first (flat or dark frames never reach the API), then one
 vision call.
 """
 
-import asyncio
 import base64
 import io
 import logging
@@ -15,7 +14,7 @@ from typing import Any
 import numpy as np
 
 from ..api import DEFAULT_MODEL
-from .base import MAX_TOKENS, Detector, DetectorResult, reply_text
+from .base import MAX_TOKENS, Detector, DetectorResult, create, reply_text
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +104,8 @@ class BlankImageDetector(Detector):
         b64_image = base64.b64encode(buf.getvalue()).decode("ascii")
 
         try:
-            response = await asyncio.to_thread(
-                claude.messages.create,
+            response = await create(
+                claude,
                 model=self._model or DEFAULT_MODEL,
                 max_tokens=MAX_TOKENS,
                 messages=[

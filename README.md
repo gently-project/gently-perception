@@ -45,6 +45,70 @@ z and no camera counts. A stage reading of `no_object` is diagnosed and the diag
 is attached as `result.details["diagnosis"]`. `max_looks=0` is the single-shot reading.
 Measured in `experiments/tools/agentic_eval.py`; results in `data/results/agentic/`.
 
+### Several tasks per volume
+
+`gently_perception/tasks.py` is how a harness asks more than one thing of each volume and
+gets the same record back for each. The tasks are the `Task`s registered in
+`harness/tasks/`; each is read by what the library already had (`Perceiver`, a detector, a
+`SignalSpec`, `AgenticPerceiver`), so nothing about how a task reads changes by asking it here.
+
+```python
+from gently_perception import tasks
+
+tasks.available()   # TaskInfo: name, label, description, levels, source, cost, onset, threshold, debounce, action
+
+runner = tasks.Runner(model="claude-opus-5-6", client=anthropic.AsyncAnthropic())   # one per run
+runner.add_task("cut_off", "Is the embryo cut off at the edge of the field?", choices=["yes", "no"])
+
+readings = await runner.read_all(["stage", "dopaminergic", "blank", "cut_off"], embryo_id, timepoint,
+                                 volume=volume, image_b64=projection, timestamp=acquired_at)
+for r in readings:
+    store(r.to_dict())                      # plain JSON
+    if r.fired:                             # an onset signal crossed its threshold for `debounce` readings
+        consider(r.action)                  # {"kind": "set_cadence", "interval_s": 60, ...}: data, never executed here
+
+save(runner.state())                        # a plain dict; runner.restore(state) on resume
+```
+
+| Task | Read by | Answer |
+|---|---|---|
+| `stage` | `Perceiver` (the default hybrid reading, with the embryo's session) | a stage, or `no_object` |
+| `dopaminergic` | `DopaminergicSignalDetector` by default; its `SignalSpec` with `Runner(use_spec={"dopaminergic"})` | `none` … `saturating` (the detector may also say `uncertain`); fires at `weak` held for 2 readings |
+| `blank` | `BlankImageDetector`: a numerical check, then one call | `valid` or `blank` |
+| `blank_cause` | `AgenticPerceiver.diagnose` | one of six causes, with `details["action"]` |
+| a custom task | `AgenticPerceiver.ask`, from `runner.add_task(name, words, choices=...)`; `runner.drop_task(name)` | one of `choices`, or free text |
+
+A **`Reading`** is one task's reading of one embryo at one timepoint:
+
+- `task`, `embryo_id`, `timepoint`, `timestamp`, `question` (the task's label, or a custom task's words).
+- `status`: `ok`, `failed`, `refused`, or `skipped`. Only an `ok` reading has an `answer`. Where a reader
+  would have fallen back to a default (the stage reader's `early` on an unparseable reply, the
+  detector's `UNCERTAIN` on a refusal), the reading is `failed` or `refused` with `error` set, and it
+  enters neither the embryo's stage history nor a signal's debounce.
+- `answer` is what the task stands by; `raw_answer` is what the reader said of this frame. They are the
+  same today except in case (`medium` / `MEDIUM`): no registered task decodes its series yet, and one
+  that does keeps the undecoded reading in `raw_answer`.
+- `reasoning`, `evidence`, `details` (a detector's findings, an investigation's extras), `looks`.
+- `trace`: `model`, `calls`, token counts, `cost_usd`, `latency_s`, `stop_reason`.
+- `stated_confidence`: the model's own figure where the reader returned one. Kept for audit; nothing
+  here decides on it.
+- `stable_for`: consecutive `ok` readings with this answer, this one included.
+- Onset signals only: `fired` (true on the one reading where threshold and debounce are crossed),
+  `action` (the task's declared `on_detect`, set when it fires), `armed` (whether the task's
+  `ArmingPolicy` holds). Arming is reported, not enforced: every task asked for is read, as the
+  detector always was. `Runner(honor_arming=True)` leaves an unarmed signal unread (`skipped`) except on
+  its sentinel frames.
+
+One task's failure is its own `failed` reading; the others return. Ask a task once per timepoint: each
+reading advances its debounce and `stable_for`. `source` on a task says which image to hand in
+(`"volume"`, or `"brightfield"` for a reader of the brightfield image, passed as `image_b64`).
+`Runner(models={"blank": "claude-haiku-5-5"})` names a different model for one task.
+
+**Adding a task.** An onset signal is a `SignalSpec` (see `harness/tasks/README.md`): write it, register
+it in `harness/tasks/__init__.py:get_tasks()`, and `Runner` reads it with no further code. Any other
+task is declared in `harness/tasks/runtime.py` (name, label, description, levels, source, cost) and
+given a reader in `Runner._read`. `scripts/tasks_smoke.py` runs four tasks live, by hand.
+
 ### Standalone (benchmarks)
 
 ```bash
@@ -79,6 +143,7 @@ gently-perception/
 |
 +-- gently_perception/          THE HARNESS (pip install, fixed infrastructure)
 |   |-- perceiver.py            Perceiver + Session + Observation
+|   |-- tasks.py                Runner + Reading: several tasks per volume
 |   |-- api.py                  call_claude, parsing, content builders
 |   |-- temporal.py             analyze_temporal() pure function
 |   |-- examples.py             load reference images from package data

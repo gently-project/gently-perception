@@ -111,7 +111,13 @@ async def _classify(
 
 
 def make_onset_task(
-    spec: SignalSpec, *, model: str = DEFAULT_MODEL, client: Any = None, max_tokens: int = MAX_TOKENS
+    spec: SignalSpec,
+    *,
+    model: str = DEFAULT_MODEL,
+    client: Any = None,
+    max_tokens: int = MAX_TOKENS,
+    label: str = "",
+    description: str = "",
 ) -> Task[IntensityObservation]:
     """``model`` and ``client`` are the caller's: the eval names a model, the
     runtime passes its own client. ``client=None`` is the harness's shared one."""
@@ -169,6 +175,10 @@ def make_onset_task(
         scorer=latency_scorer(threshold),
         arming=spec.arming,
         on_observe=on_observe,
+        label=label or spec.name,
+        description=description,
+        levels=tuple(i.value for i in Intensity),
+        spec=spec,
     )
 
 

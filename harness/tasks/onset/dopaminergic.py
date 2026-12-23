@@ -7,6 +7,7 @@ The reporter turns on around the 3-fold (pretzel) stage; arming opens at
 """
 from __future__ import annotations
 
+from gently_perception.detectors.dopaminergic_signal import EVAL_DESCRIBE_PROMPT
 from harness.core.types_v2 import (
     ArmingPolicy,
     Intensity,
@@ -17,31 +18,9 @@ from harness.core.types_v2 import (
 )
 from harness.tasks._base import make_onset_task
 
-DESCRIBE_PROMPT = """\
-You are looking at the max projection of a volume of C. elegans imaged with a \
-488 nm light-sheet microscope. The embryo is expressing a fluorophore that \
-lights up when certain neurons are born.
-
-We are trying to image the birth of these neurons and their continued \
-existence. Your description will be read by a classifier that decides how to \
-guide the imaging: it will speed up imaging once the neuronal structures \
-appear. Be specific so the classifier has something concrete to act on.
-
-You may initially see a faint outline of the embryo — autofluorescence from \
-the body.
-
-Eventually, you may see puncta-like structures in the embryo region of the \
-image. If there are any puncta outside the embryo region, ignore them — those \
-are likely gut granules.
-
-The nerve cells, as they begin to express, will first appear as a faint blob, \
-then a brighter blob, and will start to emit thread-like structures from them \
-— the nerve body. These are what we want to image.
-
-The embryo may also eventually hatch. Mention it if the embryo structure \
-disappears from the field of view.
-
-Describe what you see in a few sentences of plain prose."""
+# One file holds the reporter's prompts: the detector's module. The eval's
+# describe prompt is the variant kept beside the runtime one there.
+DESCRIBE_PROMPT = EVAL_DESCRIBE_PROMPT
 
 RUBRIC = {
     Intensity.NONE: "no puncta in the embryo / blank / nothing above background.",
@@ -69,5 +48,9 @@ SPEC = SignalSpec(
     on_detect=SetCadence(interval_s=60, reason="dopaminergic onset"),
 )
 
-TASK = make_onset_task(SPEC)
+TASK = make_onset_task(
+    SPEC,
+    label="Dopaminergic reporter onset",
+    description="How strong the dat-1p::mNeonGreen reporter signal is in this volume; fires when the neurons first light up.",
+)
 DATASET = "sls762"

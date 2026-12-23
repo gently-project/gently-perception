@@ -57,11 +57,29 @@ def _single_view_fixed(path: Path, params: Mapping[str, Any]) -> str:
     lo = float(params.get("lo", 100.0))
     hi = float(params.get("hi", 4000.0))
 
-    def _compute() -> str:
-        vol = _r.load_volume(path)
-        xy = vol.max(axis=0).astype(np.float32)
-        xy = np.clip((xy - lo) / max(hi - lo, 1.0), 0.0, 1.0)
-        xy = (xy * 255).astype(np.uint8)
-        return _r.array_to_b64(xy)
+    return _r.cached_tool_result(
+        path, "render.single_view_fixed", {"lo": lo, "hi": hi}, lambda: _fixed_xy(_r.load_volume(path), lo, hi)
+    )
 
-    return _r.cached_tool_result(path, "render.single_view_fixed", {"lo": lo, "hi": hi}, _compute)
+
+def _fixed_xy(vol: np.ndarray, lo: float, hi: float) -> str:
+    xy = vol.max(axis=0).astype(np.float32)
+    xy = np.clip((xy - lo) / max(hi - lo, 1.0), 0.0, 1.0)
+    xy = (xy * 255).astype(np.uint8)
+    return _r.array_to_b64(xy)
+
+
+def render_array(spec_name: str, volume: np.ndarray, params: Mapping[str, Any] | None = None) -> str:
+    """The same renders from a volume already in memory, uncached: the runtime
+    is handed arrays, not paths. Shape handling is ``load_volume``'s."""
+    params = params or {}
+    vol = np.squeeze(np.asarray(volume))
+    if vol.ndim == 3 and vol.shape[2] > vol.shape[1] * 2:
+        vol = vol[:, :, : vol.shape[2] // 2]
+    if vol.ndim != 3:
+        raise ValueError(f"expected a (Z, Y, X) volume, got shape {vol.shape}")
+    if spec_name == "single_view_fixed":
+        return _fixed_xy(vol, float(params.get("lo", 100.0)), float(params.get("hi", 4000.0)))
+    if spec_name == "three_view_mip":
+        return _r.render(vol)
+    raise KeyError(f"render spec {spec_name!r} has no in-memory render")

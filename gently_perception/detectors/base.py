@@ -8,6 +8,8 @@ BlankImageDetector) or thin wrappers around the existing
 ``gently_perception.Perceiver`` (PerceptionProxy).
 """
 
+import asyncio
+import inspect
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -94,3 +96,9 @@ def reply_text(response: Any) -> str:
         if getattr(block, "type", None) == "text":
             return str(block.text)
     return ""
+
+
+async def create(claude: Any, **request: Any) -> Any:
+    """One request, on the sync client gently passes (in a thread) or an async one."""
+    response = await asyncio.to_thread(claude.messages.create, **request)
+    return await response if inspect.isawaitable(response) else response
