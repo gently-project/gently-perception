@@ -1,6 +1,6 @@
 """Solver registry — explicit dict, not auto-discovery."""
 from harness.core.solver import Solver
-from harness.solvers import agentic_baseline, hybrid, hybrid_3dviews, hybrid_3dviews2, hybrid_agentic3d, hybrid_contrast3d, hybrid_explorer3d, hybrid_annot, hybrid_annot2, hybrid_annotviews, hybrid_nodefer, hybrid_noprior, hybrid_pairwise, hybrid_prevonly, minimal, scientific, temporal
+from harness.solvers import agentic_baseline, hybrid, hybrid_3dviews, hybrid_3dviews2, hybrid_agentic3d, hybrid_contrast3d, hybrid_explorer3d, hybrid_annot, hybrid_annot2, hybrid_annotviews, hybrid_nodefer, hybrid_pairwise, hybrid_prevonly, minimal, scientific, temporal
 
 REGISTRY: dict[str, Solver] = {
     "minimal": minimal.SOLVER,
@@ -18,6 +18,5 @@ REGISTRY: dict[str, Solver] = {
     "hybrid_prevonly": hybrid_prevonly.SOLVER,
     "hybrid_3dviews": hybrid_3dviews.SOLVER,
     "hybrid_3dviews2": hybrid_3dviews2.SOLVER,
-    "hybrid_noprior": hybrid_noprior.SOLVER,
     "agentic_baseline": agentic_baseline.SOLVER,
 }
