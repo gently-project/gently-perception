@@ -273,7 +273,8 @@ class Runner:
         timestamp = timestamp or datetime.now()
         held: str | None = None
         try:
-            self.investigator.observe(embryo_id, timepoint, image_b64, volume)
+            # Off the event loop: taking a frame in projects the whole volume.
+            await asyncio.to_thread(self.investigator.observe, embryo_id, timepoint, image_b64, volume)
         except Exception as e:  # no frame, or a volume of the wrong shape: every task says so
             held = f"{type(e).__name__}: {e}"
         self._t0.setdefault(embryo_id, timestamp.timestamp())
